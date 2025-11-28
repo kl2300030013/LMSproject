@@ -59,7 +59,7 @@ router.get('/course/:courseId', authenticate, async (req, res) => {
 router.post('/', authenticate, [
   body('title').notEmpty().trim(),
   body('content').notEmpty().trim(),
-  body('course_id').isUUID()
+  body('course_id').isString().notEmpty()
 ], async (req, res) => {
   try {
     const errors = validationResult(req);

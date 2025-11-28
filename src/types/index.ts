@@ -82,6 +82,24 @@ export interface DiscussionReply {
   };
 }
 
+export interface Certificate {
+  id: string;
+  courseId: string;
+  userId: string;
+  issuedAt: string;
+  user?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email?: string;
+  };
+  course?: {
+    id: string;
+    title: string;
+    category?: string;
+  };
+}
+
 export interface AuthState {
   user: User | null;
   token: string | null;

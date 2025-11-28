@@ -8,6 +8,7 @@ import courseRoutes from './routes/courses.js';
 import assignmentRoutes from './routes/assignments.js';
 import discussionRoutes from './routes/discussions.js';
 import userRoutes from './routes/users.js';
+import certificateRoutes from './routes/certificates.js';
 
 dotenv.config();
 
@@ -33,6 +34,7 @@ app.use('/api/courses', courseRoutes);
 app.use('/api/assignments', assignmentRoutes);
 app.use('/api/discussions', discussionRoutes);
 app.use('/api/users', userRoutes);
+app.use('/api/certificates', certificateRoutes);
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {

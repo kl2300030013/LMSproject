@@ -92,6 +92,15 @@ export const memoryDiscussions = {
   ],
 };
 
+export const memoryCertificates = [
+  {
+    id: 'cert-1',
+    user_id: 'student-1',
+    course_id: 'course-1',
+    issued_at: new Date(Date.now() - 5 * 864e5).toISOString(),
+  },
+];
+
 export const useMemoryStore = true;
 
 

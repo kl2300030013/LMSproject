@@ -19,15 +19,24 @@ if (MYSQL_HOST && MYSQL_USER && MYSQL_DATABASE) {
       host: MYSQL_HOST,
       port: Number(MYSQL_PORT || 3306),
       user: MYSQL_USER,
-      password: root,
-      database: eduflow,
+      password: MYSQL_PASSWORD,
+      database: MYSQL_DATABASE,
       waitForConnections: true,
       connectionLimit: 10,
       queueLimit: 0,
     });
+    (async () => {
+      try {
+        await pool.query('SELECT 1');
     console.log('✅ MySQL pool initialized');
+      } catch (error) {
+        console.warn('⚠️ MySQL connection failed:', error.message);
+        pool = null;
+      }
+    })();
   } catch (error) {
     console.warn('⚠️ Failed to initialize MySQL pool:', error.message);
+    pool = null;
   }
 } else {
   console.warn('⚠️ MySQL env not set. Skipping MySQL initialization.');

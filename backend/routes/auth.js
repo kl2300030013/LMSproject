@@ -37,15 +37,26 @@ router.post('/register', [
     const { email, password, firstName, lastName, role } = req.body;
 
     // Check if user exists
+    let actualUseMySQL = false;
     if (useMemoryStore) {
       const existing = memoryUsers.find(u => u.email === email);
       if (existing) {
         return res.status(400).json({ success: false, message: 'User already exists' });
       }
     } else if (useMySQL) {
-      const [rows] = await mysqlPool.execute('SELECT id FROM users WHERE email = ? LIMIT 1', [email]);
-      if (rows.length > 0) {
-        return res.status(400).json({ success: false, message: 'User already exists' });
+      try {
+        const [rows] = await mysqlPool.execute('SELECT id FROM users WHERE email = ? LIMIT 1', [email]);
+        if (rows.length > 0) {
+          return res.status(400).json({ success: false, message: 'User already exists' });
+        }
+        actualUseMySQL = true;
+      } catch (mysqlError) {
+        // MySQL table doesn't exist or other error, fall back to memory store
+        console.warn('⚠️ MySQL operation failed, falling back to memory store:', mysqlError.message);
+        const existing = memoryUsers.find(u => u.email === email);
+        if (existing) {
+          return res.status(400).json({ success: false, message: 'User already exists' });
+        }
       }
     } else {
       const { data: existingUser } = await supabase
@@ -63,7 +74,7 @@ router.post('/register', [
     const hashedPassword = await bcrypt.hash(password, salt);
 
     let user;
-    if (useMemoryStore) {
+    if (useMemoryStore || (useMySQL && !actualUseMySQL)) {
       user = {
         id: String(memoryUsers.length + 1),
         email,
@@ -74,13 +85,28 @@ router.post('/register', [
         is_active: true,
       };
       memoryUsers.push(user);
-    } else if (useMySQL) {
-      const id = crypto.randomUUID();
-      await mysqlPool.execute(
-        'INSERT INTO users (id, email, password_hash, first_name, last_name, role, is_active) VALUES (?, ?, ?, ?, ?, ?, 1)',
-        [id, email, hashedPassword, firstName, lastName, role]
-      );
-      user = { id, email, first_name: firstName, last_name: lastName, role };
+    } else if (actualUseMySQL) {
+      try {
+        const id = crypto.randomUUID();
+        await mysqlPool.execute(
+          'INSERT INTO users (id, email, password_hash, first_name, last_name, role, is_active) VALUES (?, ?, ?, ?, ?, ?, 1)',
+          [id, email, hashedPassword, firstName, lastName, role]
+        );
+        user = { id, email, first_name: firstName, last_name: lastName, role };
+      } catch (mysqlError) {
+        // Fall back to memory store if MySQL insert fails
+        console.warn('⚠️ MySQL insert failed, using memory store:', mysqlError.message);
+        user = {
+          id: String(memoryUsers.length + 1),
+          email,
+          password_hash: hashedPassword,
+          first_name: firstName,
+          last_name: lastName,
+          role,
+          is_active: true,
+        };
+        memoryUsers.push(user);
+      }
     } else {
       const { data, error } = await supabase
         .from('users')
@@ -142,11 +168,19 @@ router.post('/login', [
 
     // Get user
     let user;
+    let actualUseMySQL = false;
     if (useMemoryStore) {
       user = memoryUsers.find(u => u.email === email && u.is_active);
     } else if (useMySQL) {
-      const [rows] = await mysqlPool.execute('SELECT * FROM users WHERE email = ? AND is_active = 1 LIMIT 1', [email]);
-      user = rows[0];
+      try {
+        const [rows] = await mysqlPool.execute('SELECT * FROM users WHERE email = ? AND is_active = 1 LIMIT 1', [email]);
+        user = rows[0];
+        actualUseMySQL = true;
+      } catch (mysqlError) {
+        // MySQL table doesn't exist or other error, fall back to memory store
+        console.warn('⚠️ MySQL operation failed, falling back to memory store:', mysqlError.message);
+        user = memoryUsers.find(u => u.email === email && u.is_active);
+      }
     } else {
       const { data, error } = await supabase
         .from('users')
@@ -175,9 +209,14 @@ router.post('/login', [
     );
 
     // Update last login
-    if (useMySQL) {
-      await mysqlPool.execute('UPDATE users SET last_login = NOW() WHERE id = ?', [user.id]);
-    } else if (!useMemoryStore) {
+    if (actualUseMySQL) {
+      try {
+        await mysqlPool.execute('UPDATE users SET last_login = NOW() WHERE id = ?', [user.id]);
+      } catch (mysqlError) {
+        // Ignore update errors, not critical
+        console.warn('⚠️ Failed to update last_login:', mysqlError.message);
+      }
+    } else if (!useMemoryStore && !useMySQL) {
       await supabase
         .from('users')
         .update({ last_login: new Date().toISOString() })

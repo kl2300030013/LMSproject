@@ -8,6 +8,9 @@ import StudentDashboard from './components/Dashboard/StudentDashboard';
 import InstructorDashboard from './components/Dashboard/InstructorDashboard';
 import CourseList from './components/Courses/CourseList';
 import MyAssignments from './components/Dashboard/MyAssignments';
+import DiscussionsPanel from './components/Discussions/DiscussionsPanel';
+import CertificatesPanel from './components/Certificates/CertificatesPanel';
+import SettingsPanel from './components/Settings/SettingsPanel';
 
 const AppContent: React.FC = () => {
   const { isAuthenticated, isLoading, user } = useAuth();
@@ -49,12 +52,7 @@ const AppContent: React.FC = () => {
       case 'assignments':
         return <MyAssignments />;
       case 'discussions':
-        return (
-          <div className="text-center py-12">
-            <h2 className="text-2xl font-bold text-gray-900 mb-4">Discussions</h2>
-            <p className="text-gray-600">Discussion forums coming soon...</p>
-          </div>
-        );
+        return <DiscussionsPanel />;
       case 'create-course':
         return (
           <div className="text-center py-12">
@@ -70,12 +68,7 @@ const AppContent: React.FC = () => {
           </div>
         );
       case 'certificates':
-        return (
-          <div className="text-center py-12">
-            <h2 className="text-2xl font-bold text-gray-900 mb-4">Certificates</h2>
-            <p className="text-gray-600">Certificate management coming soon...</p>
-          </div>
-        );
+        return <CertificatesPanel />;
       case 'users':
         return (
           <div className="text-center py-12">
@@ -84,12 +77,7 @@ const AppContent: React.FC = () => {
           </div>
         );
       case 'settings':
-        return (
-          <div className="text-center py-12">
-            <h2 className="text-2xl font-bold text-gray-900 mb-4">Settings</h2>
-            <p className="text-gray-600">Account settings coming soon...</p>
-          </div>
-        );
+        return <SettingsPanel />;
       default:
         return user?.role === 'instructor' ? <InstructorDashboard /> : <StudentDashboard />;
     }

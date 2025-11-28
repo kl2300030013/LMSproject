@@ -1,10 +1,34 @@
-import { Course, Assignment, Discussion } from '../types';
+import { Course, Assignment, Discussion, Certificate } from '../types';
 
 const API_BASE = import.meta.env && (import.meta as any).env?.DEV
   ? 'http://localhost:3001/api'
   : '/api';
 
 class ApiService {
+  private normalizeCertificate(raw: any): Certificate {
+    return {
+      id: raw.id,
+      courseId: raw.course_id || raw.courseId,
+      userId: raw.user_id || raw.userId,
+      issuedAt: raw.issued_at || raw.issuedAt,
+      user: raw.user
+        ? {
+            id: raw.user.id,
+            firstName: raw.user.first_name ?? raw.user.firstName,
+            lastName: raw.user.last_name ?? raw.user.lastName,
+            email: raw.user.email,
+          }
+        : undefined,
+      course: raw.course
+        ? {
+            id: raw.course.id,
+            title: raw.course.title,
+            category: raw.course.category,
+          }
+        : undefined,
+    };
+  }
+
   private getHeaders(): HeadersInit {
     const token = localStorage.getItem('lms_token');
     return {
@@ -109,9 +133,31 @@ class ApiService {
     return this.post<Discussion>('/discussions', discussion);
   }
 
+  // Certificate methods
+  async getCertificates(params?: { userId?: string; courseId?: string }): Promise<Certificate[]> {
+    const query = new URLSearchParams();
+    if (params?.userId) query.append('userId', params.userId);
+    if (params?.courseId) query.append('courseId', params.courseId);
+    const data = await this.get<any>(`/certificates${query.toString() ? `?${query.toString()}` : ''}`);
+    return Array.isArray(data) ? data.map((item: any) => this.normalizeCertificate(item)) : [];
+  }
+
+  async issueCertificate(payload: { courseId: string; userId?: string; userEmail?: string }): Promise<Certificate> {
+    const data = await this.post<any>('/certificates', payload);
+    return this.normalizeCertificate(data);
+  }
+
+  async revokeCertificate(certificateId: string): Promise<void> {
+    await this.delete(`/certificates/${certificateId}`);
+  }
+
   // User methods
   async getUserProfile(): Promise<any> {
     return this.get<any>('/users/profile');
+  }
+
+  async updateUserProfile(payload: { firstName?: string; lastName?: string }): Promise<any> {
+    return this.put<any>('/users/profile', payload);
   }
 
   async getDashboardStats(): Promise<any> {
